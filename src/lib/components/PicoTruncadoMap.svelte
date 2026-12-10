@@ -11,7 +11,7 @@
     origin: Landmark;
     destination: Landmark;
     onSelectDestination?: (landmark: Landmark) => void;
-    mode: 'mini' | 'full';
+    mode: 'mini' | 'preview' | 'full';
     rideStatus?: RideStatus;
     onExpandClick?: () => void;
   }
@@ -30,6 +30,10 @@
   }: Props = $props();
 
   const isMini = $derived(mode === 'mini');
+  const isPreview = $derived(mode === 'preview');
+  const visibleLandmarks = $derived(
+    isPreview ? landmarks.filter((lm) => lm.id === origin.id || lm.id === destination.id) : landmarks
+  );
   const midX = $derived((origin.x + destination.x) / 2);
   const routePath = $derived(
     `M ${origin.x} ${origin.y} L ${midX} ${origin.y} L ${midX} ${destination.y} L ${destination.x} ${destination.y}`
@@ -90,12 +94,12 @@
       <path d="M 0 74 L 34 62 L 48 68 L 62 100" fill="none" />
     </g>
 
-    <!-- Street labels (Full map mode only) -->
+    <!-- Street labels (Full & Preview modes — crisp readable warm charcoal) -->
     {#if !isMini}
       <g
-        fill="#8D857B"
-        font-size="2.1"
-        font-weight="600"
+        fill="#5A534B"
+        font-size="2.15"
+        font-weight="700"
         letter-spacing="0.06em"
         class="uppercase"
       >
@@ -107,15 +111,15 @@
       </g>
     {/if}
 
-    <!-- Soft orange route halo + Burnt Mandarin active route polyline -->
+    <!-- Soft orange route halo + white casing + Burnt Mandarin active route polyline -->
     {#key `${origin.id}-${destination.id}`}
       <path
         in:draw={{ duration: 700 }}
         d={routePath}
         fill="none"
-        stroke="#D95B26"
-        stroke-opacity="0.18"
-        stroke-width={isMini ? '4.2' : '2.6'}
+        stroke="#CC4F1C"
+        stroke-opacity="0.22"
+        stroke-width={isMini ? '4.4' : '2.8'}
         stroke-linecap="round"
         stroke-linejoin="round"
       />
@@ -123,8 +127,17 @@
         in:draw={{ duration: 700 }}
         d={routePath}
         fill="none"
-        stroke="#D95B26"
-        stroke-width={isMini ? '1.65' : '1.1'}
+        stroke="#FFFFFF"
+        stroke-width={isMini ? '2.5' : '1.75'}
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        in:draw={{ duration: 700 }}
+        d={routePath}
+        fill="none"
+        stroke="#CC4F1C"
+        stroke-width={isMini ? '1.65' : '1.15'}
         stroke-linecap="round"
         stroke-linejoin="round"
         stroke-dasharray={rideStatus === 'searching' ? '2 2' : 'none'}
@@ -191,8 +204,8 @@
       Ver mapa →
     </div>
   {:else}
-    <!-- Full mode interactive markers, cars & signature black/orange ETA pill -->
-    {#each landmarks as lm (lm.id)}
+    <!-- Full & Preview mode interactive markers -->
+    {#each visibleLandmarks as lm (lm.id)}
       {@const isOrigin = lm.id === origin.id}
       {@const isDest = lm.id === destination.id}
       <button
@@ -204,45 +217,47 @@
         }`}
       >
         <span
-          class={`px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-sm whitespace-nowrap flex items-center gap-1 transition-all ${
+          class={`px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm whitespace-nowrap flex items-center gap-1 transition-all ${
             isOrigin
               ? 'bg-[#111317] text-white ring-2 ring-white'
               : isDest
-                ? 'bg-white text-[#111317] ring-2 ring-[#D95B26]'
-                : 'bg-white/92 text-[#544E48] hover:bg-white hover:text-[#111317] border border-[#E6E0DA]'
+                ? 'bg-white text-[#111317] ring-2 ring-[#CC4F1C]'
+                : 'bg-white text-[#3D3833] hover:text-[#111317] border border-[#D4CCC2]'
           }`}
         >
           <MapPin
-            class={`w-3 h-3 ${isDest ? 'text-[#D95B26]' : isOrigin ? 'text-[#F08048]' : ''}`}
+            class={`w-3 h-3 ${isDest ? 'text-[#CC4F1C]' : isOrigin ? 'text-[#F5925B]' : ''}`}
           />
           {lm.shortName}
         </span>
       </button>
     {/each}
 
-    <!-- Nearby interactive vehicle badges -->
-    {#each vehicles as v (v.id)}
-      {@const isSelected = v.id === selectedVehicle.id}
-      {@const leftPos = rideStatus === 'en_route' && isSelected ? (v.mapPos.x + origin.x) / 2 : v.mapPos.x}
-      {@const topPos = rideStatus === 'en_route' && isSelected ? (v.mapPos.y + origin.y) / 2 : v.mapPos.y}
-      <button
-        type="button"
-        onclick={() => onSelectVehicle?.(v)}
-        style={`left: ${leftPos}%; top: ${topPos}%;`}
-        class={`absolute -translate-x-1/2 -translate-y-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full shadow-md transition-all duration-[1600ms] ease-in-out cursor-pointer ${
-          isSelected
-            ? 'bg-[#111317] text-white scale-110 ring-4 ring-[#D95B26]/28'
-            : 'bg-white text-[#111317] hover:scale-105 border border-[#E5E0DA]'
-        }`}
-      >
-        <span
-          class={`w-2 h-2 rounded-full ${
-            isSelected ? 'bg-[#F08048] animate-pulse' : 'bg-[#D95B26]/70'
+    <!-- Nearby interactive vehicle badges (Full map only, keeps inline preview ultra-clean) -->
+    {#if !isPreview}
+      {#each vehicles as v (v.id)}
+        {@const isSelected = v.id === selectedVehicle.id}
+        {@const leftPos = rideStatus === 'en_route' && isSelected ? (v.mapPos.x + origin.x) / 2 : v.mapPos.x}
+        {@const topPos = rideStatus === 'en_route' && isSelected ? (v.mapPos.y + origin.y) / 2 : v.mapPos.y}
+        <button
+          type="button"
+          onclick={() => onSelectVehicle?.(v)}
+          style={`left: ${leftPos}%; top: ${topPos}%;`}
+          class={`absolute -translate-x-1/2 -translate-y-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full shadow-md transition-all duration-[1600ms] ease-in-out cursor-pointer ${
+            isSelected
+              ? 'bg-[#111317] text-white scale-110 ring-4 ring-[#D95B26]/28'
+              : 'bg-white text-[#111317] hover:scale-105 border border-[#E5E0DA]'
           }`}
-        ></span>
-        <span class="text-[11px] font-bold tabular-nums">{v.etaMinutes}m</span>
-      </button>
-    {/each}
+        >
+          <span
+            class={`w-2 h-2 rounded-full ${
+              isSelected ? 'bg-[#F08048] animate-pulse' : 'bg-[#D95B26]/70'
+            }`}
+          ></span>
+          <span class="text-[11px] font-bold tabular-nums">{v.etaMinutes}m</span>
+        </button>
+      {/each}
+    {/if}
 
     <!-- Signature floating obsidian + luminous orange ETA badge -->
     {#key `${origin.id}-${destination.id}-${selectedVehicle.id}`}

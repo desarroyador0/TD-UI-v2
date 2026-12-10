@@ -96,19 +96,19 @@
 </script>
 
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-  <!-- Left Filter Panel — Obsidian + Curated Terracotta/Silk Apricot Selection -->
-  <div class="lg:col-span-5 bg-white rounded-[32px] border border-[#EAE6E1] shadow-[0_14px_42px_rgba(17,19,23,0.05)] overflow-hidden">
+  <!-- Left Filter Panel -->
+  <div class="lg:col-span-5 bg-white rounded-[32px] border border-[#DED8D0] shadow-[0_14px_40px_rgba(17,19,23,0.06)] overflow-hidden">
     <!-- Top Obsidian Active Filter Chips Bar -->
     <div class="bg-[#111317] px-5 py-4 flex items-center justify-between gap-2 flex-wrap">
       <div class="flex items-center gap-2 flex-wrap">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D95B26]/22 border border-[#F08048]/30 text-[#F7B08A] text-[11px] font-semibold tabular-nums">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#CC4F1C]/28 border border-[#F5925B]/45 text-[#FFD2B8] text-[11.5px] font-bold tabular-nums">
           {formatARS(minPrice)} – {formatARS(maxPrice)}
         </span>
         {#if selectedCategory !== 'all'}
           <button
             type="button"
             onclick={() => onChangeCategory('all')}
-            class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/12 text-white text-[11px] font-semibold hover:bg-white/22 transition-colors cursor-pointer"
+            class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/16 text-white text-[11.5px] font-bold hover:bg-white/25 transition-colors cursor-pointer"
           >
             {CATEGORIES.find((c) => c.id === selectedCategory)?.label}
             <X class="w-3 h-3" />
@@ -118,7 +118,7 @@
           <button
             type="button"
             onclick={() => onToggleTag(tag)}
-            class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/12 text-white text-[11px] font-semibold hover:bg-white/22 transition-colors cursor-pointer"
+            class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/16 text-white text-[11.5px] font-bold hover:bg-white/25 transition-colors cursor-pointer"
           >
             {tag}
             <X class="w-3 h-3" />
@@ -130,7 +130,7 @@
         <button
           type="button"
           onclick={onResetFilters}
-          class="text-[11px] font-semibold text-[#F08048] hover:text-white transition-colors cursor-pointer"
+          class="text-[11.5px] font-bold text-[#F5925B] hover:text-white transition-colors cursor-pointer"
         >
           Limpiar
         </button>
@@ -151,11 +151,11 @@
               onclick={() => onChangeCategory(cat.id)}
               class={`rounded-[20px] p-3.5 flex flex-col items-center justify-center text-center transition-all cursor-pointer border ${
                 active
-                  ? 'bg-[#FDF3ED] border-[#F0B998] text-[#111317] shadow-xs'
-                  : 'bg-white border-[#ECE7E1] text-[#5C554F] hover:border-[#D8CFC7]'
+                  ? 'bg-[#FDF2EA] border-[#CC4F1C] text-[#111317] shadow-xs ring-1 ring-[#CC4F1C]/20'
+                  : 'bg-white border-[#DDD6CD] text-[#3D3833] hover:border-[#CC4F1C]/60'
               }`}
             >
-              <div class={`mb-2 ${active ? 'text-[#D95B26]' : 'text-[#111317]'}`}>
+              <div class={`mb-2 ${active ? 'text-[#B33F11]' : 'text-[#111317]'}`}>
                 {#if cat.id === 'all'}
                   <Sparkles class="w-5 h-5" />
                 {:else if cat.id === 'ejecutivo'}
@@ -166,26 +166,25 @@
                   <Zap class="w-5 h-5" />
                 {/if}
               </div>
-              <span class="text-[12px] font-bold text-[#111317] flex items-center gap-1">
+              <span class="text-[12.5px] font-bold text-[#111317] flex items-center gap-1">
                 {#if active}
-                  <Check class="w-3 h-3 stroke-[2.8] text-[#D95B26]" />
+                  <Check class="w-3 h-3 stroke-[3] text-[#B33F11]" />
                 {/if}
                 {cat.label}
               </span>
-              <span class="text-[10px] text-[#867E76] mt-0.5">{cat.subtitle}</span>
+              <span class="text-[10.5px] font-medium text-[#554F49] mt-0.5">{cat.subtitle}</span>
             </button>
           {/each}
         </div>
       </div>
 
-      <!-- Price per Trip Dual-Range Slider + Curated Terracotta Histogram -->
+      <!-- Price per Trip Dual-Range Slider + Histogram -->
       <div>
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-[15px] font-bold text-[#111317]">Tarifa por Viaje</h3>
-          <span class="text-[11px] font-medium text-[#867E76]">ARS estimados</span>
+          <span class="text-[11.5px] font-semibold text-[#554F49]">ARS estimados</span>
         </div>
 
-        <!-- Histogram Bars -->
         <div class="h-16 flex items-end gap-[3px] px-1 pt-2">
           {#each HISTOGRAM_BARS as height, idx (idx)}
             {@const barPercent = (idx / (HISTOGRAM_BARS.length - 1)) * 100}
@@ -194,19 +193,18 @@
               style={`height: ${height}%;`}
               class={`flex-1 rounded-t-full transition-colors duration-200 ${
                 inRange
-                  ? 'bg-gradient-to-t from-[#D95B26]/85 to-[#F08048]/75'
-                  : 'bg-[#ECE8E3]'
+                  ? 'bg-gradient-to-t from-[#B33F11] to-[#E6743D]'
+                  : 'bg-[#DDD7CF]'
               }`}
             ></div>
           {/each}
         </div>
 
-        <!-- Dual Slider Track -->
         <div class="relative h-6 flex items-center">
-          <div class="w-full h-1 bg-[#EAE5DF] rounded-full relative">
+          <div class="w-full h-1.5 bg-[#E0D9D0] rounded-full relative">
             <div
               style={`left: ${minPercent}%; width: ${Math.max(maxPercent - minPercent, 0)}%;`}
-              class="absolute top-0 bottom-0 bg-[#D95B26] rounded-full"
+              class="absolute top-0 bottom-0 bg-[#CC4F1C] rounded-full"
             ></div>
           </div>
 
@@ -236,13 +234,12 @@
           />
         </div>
 
-        <!-- Price Readout Pills -->
         <div class="flex items-center justify-between gap-3 mt-3">
-          <div class="flex-1 bg-[#FAF8F6] border border-[#EFEAE4] rounded-2xl px-4 py-2.5 text-[13px] font-bold text-[#111317] tabular-nums text-center">
+          <div class="flex-1 bg-[#F7F4F0] border border-[#DCD5CC] rounded-2xl px-4 py-2.5 text-[13.5px] font-bold text-[#111317] tabular-nums text-center">
             {formatARS(minPrice)}
           </div>
-          <span class="text-[#C0B6AC] font-bold">–</span>
-          <div class="flex-1 bg-[#FAF8F6] border border-[#EFEAE4] rounded-2xl px-4 py-2.5 text-[13px] font-bold text-[#111317] tabular-nums text-center">
+          <span class="text-[#787068] font-bold">–</span>
+          <div class="flex-1 bg-[#F7F4F0] border border-[#DCD5CC] rounded-2xl px-4 py-2.5 text-[13.5px] font-bold text-[#111317] tabular-nums text-center">
             {formatARS(maxPrice)}
           </div>
         </div>
@@ -257,13 +254,13 @@
             <button
               type="button"
               onclick={() => onToggleTag(tag)}
-              class={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-[12px] font-semibold border transition-all cursor-pointer ${
+              class={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-[12.5px] font-bold border transition-all cursor-pointer ${
                 active
                   ? 'bg-[#111317] text-white border-[#111317] shadow-xs'
-                  : 'bg-white text-[#4A443F] border-[#EAE5DF] hover:border-[#F2C3A7]'
+                  : 'bg-white text-[#2F2B27] border-[#DDD6CD] hover:border-[#CC4F1C]'
               }`}
             >
-              <span class={active ? 'text-[#F08048]' : 'text-[#8C837A]'}>
+              <span class={active ? 'text-[#F5925B]' : 'text-[#554F49]'}>
                 {#if tag === 'Climatización'}
                   <Snowflake class="w-3.5 h-3.5" />
                 {:else if tag === 'Baúl amplio'}
@@ -282,14 +279,13 @@
         </div>
       </div>
 
-      <!-- Full-width Obsidian Summary Bar -->
       <div class="pt-1">
-        <div class="w-full py-3.5 px-5 rounded-full bg-[#111317] text-white flex items-center justify-center gap-2.5 text-[14px] font-semibold shadow-[0_8px_22px_rgba(17,19,23,0.18)]">
+        <div class="w-full py-3.5 px-5 rounded-full bg-[#111317] text-white flex items-center justify-center gap-2.5 text-[14px] font-bold shadow-[0_8px_22px_rgba(17,19,23,0.2)]">
           <span>
             Mostrando {filteredVehicles.length}
             {filteredVehicles.length === 1 ? 'Vehículo' : 'Vehículos'}
           </span>
-          <span class="w-2 h-2 rounded-full bg-[#F08048]"></span>
+          <span class="w-2 h-2 rounded-full bg-[#F5925B]"></span>
         </div>
       </div>
     </div>
@@ -302,27 +298,27 @@
         <h2 class="text-xl font-extrabold tracking-tight text-[#111317]">
           Flota Disponible Ahora
         </h2>
-        <p class="text-xs text-[#837B73] mt-0.5">
+        <p class="text-xs font-medium text-[#4B4640] mt-0.5">
           Unidades activas verificadas en Pico Truncado · Respuesta promedio 3.8 min
         </p>
       </div>
-      <span class="px-3 py-1.5 rounded-full bg-[#FDF3ED] border border-[#F4C5AA]/70 text-xs font-bold text-[#9E3A11] tabular-nums">
+      <span class="px-3.5 py-1.5 rounded-full bg-[#FDF2EA] border border-[#EBB897] text-xs font-bold text-[#9A330B] tabular-nums">
         {filteredVehicles.length} disponibles
       </span>
     </div>
 
     {#if filteredVehicles.length === 0}
-      <div class="bg-white rounded-[28px] border border-[#EAE6E1] p-12 text-center space-y-3">
+      <div class="bg-white rounded-[28px] border border-[#DED8D0] p-12 text-center space-y-3">
         <p class="text-base font-bold text-[#111317]">
           No encontramos vehículos con esos filtros
         </p>
-        <p class="text-xs text-[#837B73]">
+        <p class="text-xs font-medium text-[#4B4640]">
           Probá ampliando el rango de tarifa o quitando alguna comodidad.
         </p>
         <button
           type="button"
           onclick={onResetFilters}
-          class="mt-2 px-5 py-2.5 rounded-full bg-[#D95B26] text-white text-xs font-semibold hover:bg-[#C04A19] transition-colors cursor-pointer"
+          class="mt-2 px-5 py-2.5 rounded-full bg-[#CC4F1C] text-white text-xs font-bold hover:bg-[#B33F11] transition-colors cursor-pointer"
         >
           Restablecer filtros
         </button>
@@ -338,27 +334,27 @@
             onclick={() => onSelectAndBook(v)}
             class={`rounded-[28px] overflow-hidden cursor-pointer border transition-all duration-200 hover:-translate-y-0.5 flex flex-col ${
               isSelected
-                ? 'ring-2 ring-[#D95B26] border-[#D95B26] shadow-lg'
-                : 'border-[#EAE6E1] shadow-[0_6px_24px_rgba(17,19,23,0.04)] hover:border-[#F2C3A7] hover:shadow-md'
+                ? 'ring-2 ring-[#CC4F1C] border-[#CC4F1C] shadow-lg'
+                : 'border-[#DED8D0] shadow-[0_8px_24px_rgba(17,19,23,0.06)] hover:border-[#CC4F1C]/60 hover:shadow-md'
             } bg-white`}
           >
             <div
               class={`p-4 pb-2 relative overflow-hidden ${
-                isApricot ? 'bg-[#FAF1EC] text-[#111317]' : 'bg-[#111317] text-white'
+                isApricot ? 'bg-[#FDF5F0] text-[#111317]' : 'bg-[#111317] text-white'
               }`}
             >
-              <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
+              <div class="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider">
                 <span
                   class={`px-2.5 py-1 rounded-full ${
                     isApricot
-                      ? 'bg-[#D95B26]/10 text-[#9E3A11]'
-                      : 'bg-[#F08048]/16 text-[#F5A173]'
+                      ? 'bg-[#CC4F1C]/12 text-[#9A330B]'
+                      : 'bg-[#F5925B]/20 text-[#FFD2B8]'
                   }`}
                 >
                   {v.categoryLabel}
                 </span>
                 <span class="inline-flex items-center gap-1 tabular-nums">
-                  <Star class="w-3 h-3 fill-[#F08048] text-[#F08048]" />
+                  <Star class="w-3 h-3 fill-[#F5925B] text-[#F5925B]" />
                   {v.driver.rating.toFixed(2)}
                 </span>
               </div>
@@ -376,18 +372,18 @@
             <div class="p-4 flex-1 flex flex-col justify-between gap-3">
               <div>
                 <div class="flex items-baseline justify-between gap-2">
-                  <h3 class="text-[16px] font-bold text-[#111317]">{v.name}</h3>
-                  <span class="text-[15px] font-extrabold text-[#111317] tabular-nums">
+                  <h3 class="text-[16px] font-extrabold text-[#111317]">{v.name}</h3>
+                  <span class="text-[15.5px] font-extrabold text-[#111317] tabular-nums">
                     {formatARS(v.priceTrip)}
                   </span>
                 </div>
-                <div class="flex items-center gap-3 mt-1 text-[11px] font-medium text-[#837B73] tabular-nums">
+                <div class="flex items-center gap-3 mt-1 text-[11.5px] font-semibold text-[#4B4640] tabular-nums">
                   <span class="inline-flex items-center gap-1">
-                    <Clock class="w-3 h-3" />
+                    <Clock class="w-3 h-3 text-[#554F49]" />
                     {v.etaMinutes} min
                   </span>
                   <span class="inline-flex items-center gap-1">
-                    <Navigation class="w-3 h-3" />
+                    <Navigation class="w-3 h-3 text-[#554F49]" />
                     {v.distanceMeters < 1000
                       ? `${v.distanceMeters} m`
                       : `${(v.distanceMeters / 1000).toFixed(1)} km`}
@@ -396,15 +392,15 @@
                 </div>
               </div>
 
-              <div class="flex items-center justify-between pt-2 border-t border-[#F2EEEA]">
+              <div class="flex items-center justify-between pt-2.5 border-t border-[#ECE6DF]">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   {#each v.tags.slice(0, 2) as tag (tag)}
-                    <span class="text-[10px] font-semibold text-[#5C554F] bg-[#F6F3F0] px-2 py-0.5 rounded-full">
+                    <span class="text-[10.5px] font-semibold text-[#3D3833] bg-[#F4F0EB] px-2.5 py-0.5 rounded-full">
                       {tag}
                     </span>
                   {/each}
                 </div>
-                <span class="text-[12px] font-bold text-[#C04A19]">
+                <span class="text-[12.5px] font-bold text-[#9A330B]">
                   Reservar →
                 </span>
               </div>
