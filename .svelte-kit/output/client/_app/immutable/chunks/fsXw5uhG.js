@@ -1,0 +1,1 @@
+import{q as o,j as t,u as c,b9 as u}from"./C9cs_RHW.js";function l(n){throw new Error("https://svelte.dev/e/lifecycle_outside_component")}function r(n){t===null&&l(),u&&t.l!==null?a(t).m.push(n):o(()=>{const e=c(n);if(typeof e=="function")return e})}function a(n){var e=n.l;return e.u??(e.u={a:[],b:[],m:[]})}export{r as o};
