@@ -117,8 +117,10 @@ declare module '$env/static/private' {
 	export const ProgramFiles: string;
 	export const ProgramW6432: string;
 	export const PROMPT: string;
+	export const PSExecutionPolicyPreference: string;
 	export const PSModulePath: string;
 	export const PUBLIC: string;
+	export const PYTHONPATH: string;
 	export const PYTHONUTF8: string;
 	export const SESSIONNAME: string;
 	export const SystemDrive: string;
@@ -131,6 +133,9 @@ declare module '$env/static/private' {
 	export const USERNAME: string;
 	export const USERPROFILE: string;
 	export const windir: string;
+	export const _LOCALAPPDATA: string;
+	export const _TEMP: string;
+	export const _TMP: string;
 }
 
 /**
@@ -296,8 +301,10 @@ declare module '$env/dynamic/private' {
 		ProgramFiles: string;
 		ProgramW6432: string;
 		PROMPT: string;
+		PSExecutionPolicyPreference: string;
 		PSModulePath: string;
 		PUBLIC: string;
+		PYTHONPATH: string;
 		PYTHONUTF8: string;
 		SESSIONNAME: string;
 		SystemDrive: string;
@@ -310,6 +317,9 @@ declare module '$env/dynamic/private' {
 		USERNAME: string;
 		USERPROFILE: string;
 		windir: string;
+		_LOCALAPPDATA: string;
+		_TEMP: string;
+		_TMP: string;
 		[key: `PUBLIC_${string}`]: undefined;
 		[key: `${string}`]: string | undefined;
 	}

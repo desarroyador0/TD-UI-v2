@@ -5,18 +5,17 @@
     Bell,
     ArrowRight,
     Navigation,
-    Map as MapIcon,
     LayoutGrid,
-    SlidersHorizontal,
-    Wallet,
+    ClipboardList,
+    User,
     Smartphone,
     Monitor,
     X,
     Wind,
     ShieldCheck,
     Clock,
-    MoreHorizontal,
-    Sparkles
+    Sparkles,
+    CheckCircle2
   } from 'lucide-svelte';
   import {
     INITIAL_NOTIFICATIONS,
@@ -30,19 +29,22 @@
     type RideStatus,
     type SavedRouteOffer,
     type TripRecord,
-    type Vehicle,
-    type VehicleCategory
+    type Vehicle
   } from '$lib/data/picoTruncado';
-  import PicoTruncadoMap from '$lib/components/PicoTruncadoMap.svelte';
   import QuickRideRequestCard, {
     type RideVehicleType
   } from '$lib/components/QuickRideRequestCard.svelte';
-  import FleetFilterView from '$lib/components/FleetFilterView.svelte';
+  import ActiveOrderView from '$lib/components/ActiveOrderView.svelte';
+  import ActiveOrderFloatingButton, {
+    type LaunchPoint
+  } from '$lib/components/ActiveOrderFloatingButton.svelte';
   import WalletHistoryView from '$lib/components/WalletHistoryView.svelte';
 
-  type TabKey = 'inicio' | 'flota' | 'mapa' | 'billetera';
+  type TopNavTab = 'inicio' | 'pedidos' | 'perfil';
+  type ViewKey = TopNavTab | 'pedido_activo';
 
-  let activeTab = $state<TabKey>('inicio');
+  let activeTab = $state<ViewKey>('inicio');
+  let lastStandardTab = $state<TopNavTab>('inicio');
   let mobilePreview = $state(false);
 
   let originId = $state('');
@@ -52,15 +54,13 @@
 
   let selectedVehicle = $state<Vehicle>(VEHICLES[1]);
   let rideStatus = $state<RideStatus>('idle');
+  let toastMessage = $state<string | null>(null);
+  let floatingLaunchPoint = $state<LaunchPoint | null>(null);
+  let launchNonce = 0;
 
   let balance = $state(48650);
   let activePayment = $state('Saldo TruncadoGo');
   let trips = $state<TripRecord[]>([...TRIP_HISTORY]);
-
-  let selectedCategory = $state<VehicleCategory | 'all'>('all');
-  let minPrice = $state(2500);
-  let maxPrice = $state(5500);
-  let selectedTags = $state<string[]>([]);
 
   let showInfoModal = $state(false);
   let showNotifPanel = $state(false);
@@ -68,6 +68,8 @@
 
   const nearestVehicle = VEHICLES[0];
   const unreadCount = $derived(notifications.filter((n) => n.unread).length);
+  const hasActiveOrder = $derived(rideStatus === 'searching' || rideStatus === 'en_route');
+  const showFloatingOrderBtn = $derived(hasActiveOrder && activeTab !== 'pedido_activo');
 
   const activeOrigin = $derived<Landmark>(
     PICO_TRUNCADO_LANDMARKS.find((l) => l.id === originId) ?? PICO_TRUNCADO_LANDMARKS[0]
@@ -85,6 +87,8 @@
     moto: { factor: 0.7, baseMin: 1800, eta: 2, label: 'Moto' },
     bicicleta: { factor: 0.5, baseMin: 1300, eta: 5, label: 'Bicicleta' }
   };
+
+  const activeVehicleLabel = $derived(VEHICLE_MULTIPLIERS[vehicleType].label);
 
   const routeMetrics = $derived.by(() => {
     const cfg = VEHICLE_MULTIPLIERS[vehicleType];
@@ -111,16 +115,52 @@
     };
   });
 
-  const navItems: { id: TabKey; label: string }[] = [
+  // Strictly 3 sections in the top bar (Pedido Activo NEVER appears here)
+  const navItems: { id: TopNavTab; label: string }[] = [
     { id: 'inicio', label: 'Inicio' },
-    { id: 'flota', label: 'Explorar' },
-    { id: 'mapa', label: 'Mapa' },
-    { id: 'billetera', label: 'Billetera' }
+    { id: 'pedidos', label: 'Pedidos' },
+    { id: 'perfil', label: 'Perfil' }
   ];
 
-  function handleBookRide() {
+  let bookingTimer: ReturnType<typeof setTimeout> | null = null;
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function showToast(msg: string) {
+    toastMessage = msg;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastMessage = null;
+    }, 3600);
+  }
+
+  function navigateToTopTab(tab: TopNavTab) {
+    lastStandardTab = tab;
+    activeTab = tab;
+  }
+
+  function openActiveOrderView() {
+    if (!hasActiveOrder) return;
+    if (activeTab !== 'pedido_activo') {
+      lastStandardTab = activeTab;
+    }
+    activeTab = 'pedido_activo';
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function handleBookRide(originCoords?: { x: number; y: number }) {
+    launchNonce += 1;
+    floatingLaunchPoint = originCoords
+      ? { x: originCoords.x, y: originCoords.y, nonce: launchNonce }
+      : {
+          x: typeof window !== 'undefined' ? window.innerWidth * 0.65 : 640,
+          y: typeof window !== 'undefined' ? window.innerHeight * 0.65 : 520,
+          nonce: launchNonce
+        };
     rideStatus = 'searching';
-    window.setTimeout(() => {
+    if (bookingTimer) clearTimeout(bookingTimer);
+    bookingTimer = setTimeout(() => {
       if (rideStatus === 'searching') {
         rideStatus = 'en_route';
       }
@@ -128,6 +168,7 @@
   }
 
   function handleCompleteRide() {
+    if (bookingTimer) clearTimeout(bookingTimer);
     const cfg = VEHICLE_MULTIPLIERS[vehicleType];
     const vehicleTitle =
       vehicleType === 'auto'
@@ -149,11 +190,23 @@
     if (activePayment === 'Saldo TruncadoGo') {
       balance = Math.max(0, balance - routeMetrics.estimatedPrice);
     }
-    rideStatus = 'completed';
+
+    // Close active order, hide floating button, restore Inicio form cleanly
+    rideStatus = 'idle';
+    floatingLaunchPoint = null;
+    deliveryNotes = '';
+    activeTab = 'inicio';
+    lastStandardTab = 'inicio';
+    showToast(`Viaje finalizado · ${formatARS(routeMetrics.estimatedPrice)} registrados en Perfil.`);
   }
 
   function handleCancelRide() {
+    if (bookingTimer) clearTimeout(bookingTimer);
     rideStatus = 'idle';
+    floatingLaunchPoint = null;
+    activeTab = 'inicio';
+    lastStandardTab = 'inicio';
+    showToast('Pedido cancelado. Podés solicitar un nuevo viaje cuando quieras.');
   }
 
   function handleSwapLocations() {
@@ -170,6 +223,10 @@
   }
 
   function handleApplySavedRoute(offer: SavedRouteOffer) {
+    if (hasActiveOrder) {
+      openActiveOrderView();
+      return;
+    }
     originId = offer.originId;
     destinationId = offer.destinationId;
     vehicleType = offer.vehicleCategory === 'urbano' ? 'cercano' : 'auto';
@@ -182,33 +239,20 @@
     }
   }
 
-  function handleToggleTag(tag: string) {
-    selectedTags = selectedTags.includes(tag)
-      ? selectedTags.filter((t) => t !== tag)
-      : [...selectedTags, tag];
-  }
-
-  function handleResetFilters() {
-    selectedCategory = 'all';
-    minPrice = 2500;
-    maxPrice = 5500;
-    selectedTags = [];
-  }
-
   function markAllRead() {
     notifications = notifications.map((n) => ({ ...n, unread: false }));
   }
 </script>
 
-<div class="min-h-screen bg-[#EFECE7] text-[#111317] pb-16">
-  <!-- Top High-Contrast Minimal Luxury Navigation Bar -->
+<div class="min-h-screen bg-[#EFECE7] text-[#111317] pb-24">
+  <!-- Top High-Contrast Minimal Luxury Navigation Bar (Strictly 3 Sections: Inicio, Pedidos, Perfil) -->
   <header class="sticky top-0 z-40 bg-[#EFECE7]/92 backdrop-blur-xl border-b border-[#DDD6CC]">
     <div class="max-w-[1280px] mx-auto px-4 sm:px-6 h-[74px] flex items-center justify-between gap-4">
       <!-- Brand Identity -->
       <div class="flex items-center gap-3">
         <button
           type="button"
-          onclick={() => (activeTab = 'inicio')}
+          onclick={() => navigateToTopTab('inicio')}
           class="flex items-center gap-2.5 cursor-pointer group"
         >
           <div class="w-10 h-10 rounded-[14px] bg-[#111317] text-white flex items-center justify-center shadow-[0_6px_18px_rgba(17,19,23,0.22)] ring-1 ring-[#CC4F1C]/35 group-hover:scale-105 transition-transform relative overflow-hidden">
@@ -227,14 +271,14 @@
         </button>
       </div>
 
-      <!-- Center Navigation Pills -->
+      <!-- Center Navigation Pills (3 sections ONLY: Inicio, Pedidos, Perfil) -->
       <nav class="hidden md:flex items-center bg-white p-1.5 rounded-full border border-[#D8D1C8] shadow-[0_4px_16px_rgba(17,19,23,0.06)]">
         {#each navItems as item (item.id)}
           {@const active = activeTab === item.id}
           <button
             type="button"
-            onclick={() => (activeTab = item.id)}
-            class={`relative px-4 py-2 rounded-full text-[13px] font-bold transition-all duration-200 flex items-center gap-2 cursor-pointer ${
+            onclick={() => navigateToTopTab(item.id)}
+            class={`relative px-5 py-2 rounded-full text-[13px] font-bold transition-all duration-200 flex items-center gap-2 cursor-pointer ${
               active ? 'bg-[#111317] text-white shadow-xs' : 'text-[#3D3833] hover:text-[#111317]'
             }`}
           >
@@ -242,12 +286,10 @@
               <span class={active ? 'text-[#F5925B]' : 'text-[#554F49]'}>
                 {#if item.id === 'inicio'}
                   <LayoutGrid class="w-4 h-4" />
-                {:else if item.id === 'flota'}
-                  <SlidersHorizontal class="w-4 h-4" />
-                {:else if item.id === 'mapa'}
-                  <MapIcon class="w-4 h-4" />
+                {:else if item.id === 'pedidos'}
+                  <ClipboardList class="w-4 h-4" />
                 {:else}
-                  <Wallet class="w-4 h-4" />
+                  <User class="w-4 h-4" />
                 {/if}
               </span>
               {item.label}
@@ -337,26 +379,24 @@
       </div>
     </div>
 
-    <!-- Mobile subnav -->
+    <!-- Mobile subnav (3 sections ONLY) -->
     <div class="flex md:hidden items-center justify-around px-3 py-2 bg-white border-t border-[#DDD6CC]">
       {#each navItems as item (item.id)}
         {@const active = activeTab === item.id}
         <button
           type="button"
-          onclick={() => (activeTab = item.id)}
-          class={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 ${
+          onclick={() => navigateToTopTab(item.id)}
+          class={`px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 ${
             active ? 'bg-[#111317] text-white' : 'text-[#3D3833]'
           }`}
         >
           <span class={active ? 'text-[#F5925B]' : ''}>
             {#if item.id === 'inicio'}
               <LayoutGrid class="w-4 h-4" />
-            {:else if item.id === 'flota'}
-              <SlidersHorizontal class="w-4 h-4" />
-            {:else if item.id === 'mapa'}
-              <MapIcon class="w-4 h-4" />
+            {:else if item.id === 'pedidos'}
+              <ClipboardList class="w-4 h-4" />
             {:else}
-              <Wallet class="w-4 h-4" />
+              <User class="w-4 h-4" />
             {/if}
           </span>
           {item.label}
@@ -373,49 +413,45 @@
         : 'max-w-[1280px]'
     }`}
   >
-    <!-- Live Status Strip -->
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-      <div>
-        <h1 class="text-[24px] sm:text-[28px] font-extrabold tracking-tight text-[#111317] leading-tight">
-          {#if activeTab === 'inicio'}
-            Pedir un viaje en Pico Truncado
-          {:else if activeTab === 'flota'}
-            Explorar Flota Premium
-          {:else if activeTab === 'mapa'}
-            Mapa en Vivo · Pico Truncado
-          {:else}
-            Perfil y Billetera Local
-          {/if}
-        </h1>
-        <p class="text-[13.5px] font-medium text-[#4B4640] mt-1">
-          {#if activeTab === 'inicio'}
-            Indicá origen y destino para ver el recorrido al instante y confirmar tu traslado.
-          {:else if activeTab === 'flota'}
-            Filtrá por categoría, tarifa estimada y comodidades para cada recorrido.
-          {:else if activeTab === 'mapa'}
-            Tocá cualquier punto de referencia o unidad en movimiento para actualizar tu viaje.
-          {:else}
-            Gestioná tu saldo, métodos de pago y recibos de viaje.
-          {/if}
-        </p>
-      </div>
+    <!-- Live Status Strip (Shown on Inicio & Perfil) -->
+    {#if activeTab === 'inicio' || activeTab === 'perfil'}
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 class="text-[24px] sm:text-[28px] font-extrabold tracking-tight text-[#111317] leading-tight">
+            {#if activeTab === 'inicio'}
+              Pedir un viaje en Pico Truncado
+            {:else}
+              Perfil y Billetera Local
+            {/if}
+          </h1>
+          <p class="text-[13.5px] font-medium text-[#4B4640] mt-1">
+            {#if activeTab === 'inicio'}
+              {hasActiveOrder
+                ? 'Tenés un viaje activo en curso. Tocá seguimiento para ver el detalle en vivo.'
+                : 'Indicá origen y destino para ver el recorrido al instante y confirmar tu traslado.'}
+            {:else}
+              Gestioná tu saldo, métodos de pago y recibos de viaje.
+            {/if}
+          </p>
+        </div>
 
-      <div class="flex items-center gap-2">
-        <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#D8D1C8] text-[12px] font-bold text-[#111317] shadow-2xs">
-          <Wind class="w-3.5 h-3.5 text-[#554F49]" />
-          12°C · Viento moderado
-        </span>
-        <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#D8D1C8] text-[12px] font-bold text-[#111317] tabular-nums shadow-2xs">
-          <span class="w-2 h-2 rounded-full bg-[#CC4F1C] animate-pulse"></span>
-          {VEHICLES.length} autos activos
-        </span>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#D8D1C8] text-[12px] font-bold text-[#111317] shadow-2xs">
+            <Wind class="w-3.5 h-3.5 text-[#554F49]" />
+            12°C · Viento moderado
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#D8D1C8] text-[12px] font-bold text-[#111317] tabular-nums shadow-2xs">
+            <span class="w-2 h-2 rounded-full bg-[#CC4F1C] animate-pulse"></span>
+            {VEHICLES.length} autos activos
+          </span>
+        </div>
       </div>
-    </div>
+    {/if}
 
     <!-- Active View Content -->
     {#if activeTab === 'inicio'}
       <div in:fly={{ y: 10, duration: 240 }} class="space-y-6">
-        <!-- SECTION 1 (PRIMARY HERO): QUICK RIDE REQUEST -->
+        <!-- SECTION 1 (PRIMARY HERO): QUICK RIDE REQUEST -> TRANSFORMS INTO ACTIVE RIDE SUMMARY -->
         <div class={mobilePreview ? 'w-full' : 'max-w-[820px] mx-auto'}>
           <QuickRideRequestCard
             landmarks={PICO_TRUNCADO_LANDMARKS}
@@ -433,9 +469,7 @@
             onChangeVehicleType={(type) => (vehicleType = type)}
             onChangeDeliveryNotes={(notes) => (deliveryNotes = notes)}
             onBookRide={handleBookRide}
-            onCancelRide={handleCancelRide}
-            onCompleteRide={handleCompleteRide}
-            onOpenFullMap={() => (activeTab = 'mapa')}
+            onOpenActiveOrder={openActiveOrderView}
             estimatedPrice={routeMetrics.estimatedPrice}
             distanceKm={routeMetrics.distanceKm}
             etaMinutes={routeMetrics.etaMinutes}
@@ -448,7 +482,7 @@
             mobilePreview ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-12'
           }`}
         >
-          <!-- Carbon Obsidian Card — Rutas Frecuentes (Crisp white/amber legibility) -->
+          <!-- Carbon Obsidian Card — Rutas Frecuentes -->
           <div
             class={`${
               mobilePreview ? 'col-span-1' : 'lg:col-span-5'
@@ -456,18 +490,10 @@
           >
             <div class="absolute -right-12 -bottom-12 w-44 h-44 rounded-full bg-[#CC4F1C]/16 blur-2xl pointer-events-none"></div>
 
-            <div class="flex items-center justify-between mb-3 relative z-10">
+            <div class="flex items-center justify-between relative z-10">
               <span class="text-[11px] font-bold uppercase tracking-[0.15em] text-[#F5925B]">
                 RUTAS FRECUENTES · 1 CLIC
               </span>
-              <button
-                type="button"
-                onclick={() => (activeTab = 'flota')}
-                class="text-white/75 hover:text-white transition-colors cursor-pointer"
-                title="Ver toda la flota"
-              >
-                <MoreHorizontal class="w-4 h-4" />
-              </button>
             </div>
 
             <div class="divide-y divide-white/12 relative z-10">
@@ -546,7 +572,7 @@
             </div>
           </article>
 
-          <!-- Marketing Read-Only Card 2 — Clean Pearl-Sand (#F7F3EE) -->
+          <!-- Marketing Read-Only Card 2 — Clean White -->
           <article
             class={`${
               mobilePreview ? 'col-span-1' : 'lg:col-span-3'
@@ -581,138 +607,10 @@
           </article>
         </div>
       </div>
-    {:else if activeTab === 'flota'}
-      <div in:fly={{ y: 10, duration: 240 }}>
-        <FleetFilterView
-          vehicles={VEHICLES}
-          {selectedVehicle}
-          onSelectAndBook={(v) => {
-            selectedVehicle = v;
-            vehicleType = 'auto';
-            activeTab = 'inicio';
-          }}
-          {selectedCategory}
-          onChangeCategory={(cat) => (selectedCategory = cat)}
-          {minPrice}
-          {maxPrice}
-          onChangeMinPrice={(val) => (minPrice = val)}
-          onChangeMaxPrice={(val) => (maxPrice = val)}
-          {selectedTags}
-          onToggleTag={handleToggleTag}
-          onResetFilters={handleResetFilters}
-        />
-      </div>
-    {:else if activeTab === 'mapa'}
-      <div
-        in:fly={{ y: 10, duration: 240 }}
-        class="relative h-[660px] rounded-[34px] overflow-hidden border border-[#D8D1C8] shadow-[0_14px_45px_rgba(17,19,23,0.1)]"
-      >
-        <PicoTruncadoMap
-          vehicles={VEHICLES}
-          {selectedVehicle}
-          onSelectVehicle={(v) => (selectedVehicle = v)}
-          landmarks={PICO_TRUNCADO_LANDMARKS}
-          origin={activeOrigin}
-          destination={activeDestination}
-          onSelectDestination={(lm) => {
-            if (lm.id !== activeOrigin.id) {
-              if (!originId) originId = activeOrigin.id;
-              destinationId = lm.id;
-            }
-          }}
-          mode="full"
-          {rideStatus}
-        />
-
-        <!-- Floating Top Route Selector Pill -->
-        <div class="absolute top-4 left-4 right-4 sm:right-auto sm:w-[375px] z-30 bg-white rounded-[22px] p-3.5 shadow-lg border border-[#D8D1C8] flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-[10.5px] font-bold uppercase tracking-wider text-[#9A330B]">
-              Recorrido activo · {routeMetrics.distanceKm.toFixed(1)} km
-            </p>
-            <p class="text-[13.5px] font-bold text-[#111317] truncate">
-              {activeOrigin.shortName} → {activeDestination.shortName}
-            </p>
-          </div>
-          <button
-            type="button"
-            onclick={() => (activeTab = 'flota')}
-            class="w-9 h-9 rounded-full bg-[#F7F4F0] hover:bg-[#CC4F1C] text-[#111317] hover:text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer border border-[#DCD5CC]"
-            title="Filtrar vehículos"
-          >
-            <SlidersHorizontal class="w-4 h-4" />
-          </button>
-        </div>
-
-        <!-- Floating Carbon Obsidian Bottom Card -->
-        <div class="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:w-[430px] z-30 rounded-[28px] bg-[#111317] text-white p-5 shadow-[0_22px_54px_rgba(17,19,23,0.45)] border border-white/15 overflow-hidden">
-          <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-[#CC4F1C]/20 blur-2xl pointer-events-none"></div>
-
-          <div class="flex items-center justify-between gap-4 relative z-10">
-            <div class="space-y-1">
-              <span class="inline-block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F5925B]">
-                {rideStatus === 'en_route'
-                  ? 'EN CAMINO A TU UBICACIÓN'
-                  : selectedVehicle.categoryLabel}
-              </span>
-              <h3 class="text-[20px] font-extrabold tracking-tight leading-tight text-white">
-                {selectedVehicle.name}
-              </h3>
-              <button
-                type="button"
-                onclick={() => (activeTab = 'inicio')}
-                class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-white/85 hover:text-[#FBB086] transition-colors cursor-pointer"
-              >
-                Volver al pedido →
-              </button>
-            </div>
-
-            <div class="w-[155px] h-[82px] rounded-2xl overflow-hidden bg-[#111317] flex items-center justify-center shrink-0">
-              <img
-                src={selectedVehicle.image}
-                alt={selectedVehicle.name}
-                style="-webkit-mask-image: radial-gradient(ellipse 68% 66% at 50% 52%, black 48%, transparent 94%); mask-image: radial-gradient(ellipse 68% 66% at 50% 52%, black 48%, transparent 94%);"
-                class={`w-full h-full object-contain ${
-                  selectedVehicle.imageBg === 'blush' ? 'rounded-xl bg-[#FDF5F0] p-1' : ''
-                }`}
-              />
-            </div>
-          </div>
-
-          <div class="mt-4 pt-3.5 border-t border-white/15 flex items-center justify-between gap-3 relative z-10">
-            <div>
-              <p class="text-[12px] font-medium text-white/75">
-                {selectedVehicle.driver.name} · {selectedVehicle.driver.plate}
-              </p>
-              <p class="text-[18px] font-extrabold tabular-nums text-white">
-                {formatARS(routeMetrics.estimatedPrice)}
-                <span class="text-[12px] font-semibold text-white/75">
-                  · {selectedVehicle.etaMinutes} min
-                </span>
-              </p>
-            </div>
-
-            {#if rideStatus === 'idle'}
-              <button
-                type="button"
-                onclick={handleBookRide}
-                class="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#CC4F1C] to-[#B33F11] text-white text-[13px] font-bold hover:from-[#B33F11] hover:to-[#9A330B] shadow-[0_8px_20px_rgba(179,63,17,0.34)] transition-all cursor-pointer"
-              >
-                Pedir Ahora
-              </button>
-            {:else}
-              <button
-                type="button"
-                onclick={() => (activeTab = 'inicio')}
-                class="px-4 py-2.5 rounded-full bg-white text-[#111317] text-[12px] font-bold hover:bg-[#FDF2EA] transition-colors cursor-pointer"
-              >
-                Ver estado
-              </button>
-            {/if}
-          </div>
-        </div>
-      </div>
-    {:else}
+    {:else if activeTab === 'pedidos'}
+      <!-- Sección Pedidos vacía (lista para construir) -->
+      <section in:fly={{ y: 10, duration: 240 }} class="min-h-[60vh]"></section>
+    {:else if activeTab === 'perfil'}
       <div in:fly={{ y: 10, duration: 240 }}>
         <WalletHistoryView
           {balance}
@@ -722,8 +620,49 @@
           onChangePayment={(method) => (activePayment = method)}
         />
       </div>
+    {:else}
+      <!-- DEDICATED HIDDEN ROUTE VIEW: PEDIDO ACTIVO (Not in top bar) -->
+      <ActiveOrderView
+        landmarks={PICO_TRUNCADO_LANDMARKS}
+        vehicles={VEHICLES}
+        {selectedVehicle}
+        origin={activeOrigin}
+        destination={activeDestination}
+        {vehicleType}
+        vehicleTypeLabel={activeVehicleLabel}
+        {deliveryNotes}
+        {rideStatus}
+        estimatedPrice={routeMetrics.estimatedPrice}
+        distanceKm={routeMetrics.distanceKm}
+        etaMinutes={routeMetrics.etaMinutes}
+        {activePayment}
+        onBack={() => (activeTab = lastStandardTab)}
+        onCompleteRide={handleCompleteRide}
+        onCancelRide={handleCancelRide}
+      />
     {/if}
   </main>
+
+  <!-- GLOBAL FLOATING ACTIVE ORDER BUTTON (Bottom-Right · Parabolic Drop + Spring Morph) -->
+  <ActiveOrderFloatingButton
+    visible={showFloatingOrderBtn}
+    launchPoint={floatingLaunchPoint}
+    {vehicleType}
+    {rideStatus}
+    etaMinutes={routeMetrics.etaMinutes}
+    onOpen={openActiveOrderView}
+  />
+
+  <!-- Subtle Completion / Cancellation Toast (Bottom-Left so it never overlaps the Bottom-Right FAB) -->
+  {#if toastMessage}
+    <div
+      transition:fly={{ y: 20, duration: 220 }}
+      class="fixed bottom-6 left-6 z-50 max-w-[360px] rounded-[20px] bg-[#111317] text-white px-4 py-3 border border-white/15 shadow-[0_16px_38px_rgba(17,19,23,0.32)] flex items-center gap-2.5"
+    >
+      <CheckCircle2 class="w-4 h-4 text-[#F5925B] shrink-0" />
+      <p class="text-[12.5px] font-semibold text-white/95 leading-snug">{toastMessage}</p>
+    </div>
+  {/if}
 
   <!-- Information Modal -->
   {#if showInfoModal}
