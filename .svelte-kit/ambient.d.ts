@@ -64,12 +64,12 @@ declare module '$env/static/private' {
 	export const ComSpec: string;
 	export const DriverData: string;
 	export const EDITOR: string;
-	export const EFC_17844_1262719628: string;
-	export const EFC_17844_1592913036: string;
-	export const EFC_17844_2283032206: string;
-	export const EFC_17844_2775293581: string;
-	export const EFC_17844_3789132940: string;
-	export const EFC_17844_4126798990: string;
+	export const EFC_19016_1262719628: string;
+	export const EFC_19016_1592913036: string;
+	export const EFC_19016_2283032206: string;
+	export const EFC_19016_2775293581: string;
+	export const EFC_19016_3789132940: string;
+	export const EFC_19016_4126798990: string;
 	export const FPS_BROWSER_APP_PROFILE_STRING: string;
 	export const FPS_BROWSER_USER_PROFILE_STRING: string;
 	export const GIT_EDITOR: string;
@@ -117,10 +117,8 @@ declare module '$env/static/private' {
 	export const ProgramFiles: string;
 	export const ProgramW6432: string;
 	export const PROMPT: string;
-	export const PSExecutionPolicyPreference: string;
 	export const PSModulePath: string;
 	export const PUBLIC: string;
-	export const PYTHONPATH: string;
 	export const PYTHONUTF8: string;
 	export const SESSIONNAME: string;
 	export const SystemDrive: string;
@@ -133,9 +131,6 @@ declare module '$env/static/private' {
 	export const USERNAME: string;
 	export const USERPROFILE: string;
 	export const windir: string;
-	export const _LOCALAPPDATA: string;
-	export const _TEMP: string;
-	export const _TMP: string;
 }
 
 /**
@@ -248,12 +243,12 @@ declare module '$env/dynamic/private' {
 		ComSpec: string;
 		DriverData: string;
 		EDITOR: string;
-		EFC_17844_1262719628: string;
-		EFC_17844_1592913036: string;
-		EFC_17844_2283032206: string;
-		EFC_17844_2775293581: string;
-		EFC_17844_3789132940: string;
-		EFC_17844_4126798990: string;
+		EFC_19016_1262719628: string;
+		EFC_19016_1592913036: string;
+		EFC_19016_2283032206: string;
+		EFC_19016_2775293581: string;
+		EFC_19016_3789132940: string;
+		EFC_19016_4126798990: string;
 		FPS_BROWSER_APP_PROFILE_STRING: string;
 		FPS_BROWSER_USER_PROFILE_STRING: string;
 		GIT_EDITOR: string;
@@ -301,10 +296,8 @@ declare module '$env/dynamic/private' {
 		ProgramFiles: string;
 		ProgramW6432: string;
 		PROMPT: string;
-		PSExecutionPolicyPreference: string;
 		PSModulePath: string;
 		PUBLIC: string;
-		PYTHONPATH: string;
 		PYTHONUTF8: string;
 		SESSIONNAME: string;
 		SystemDrive: string;
@@ -317,9 +310,6 @@ declare module '$env/dynamic/private' {
 		USERNAME: string;
 		USERPROFILE: string;
 		windir: string;
-		_LOCALAPPDATA: string;
-		_TEMP: string;
-		_TMP: string;
 		[key: `PUBLIC_${string}`]: undefined;
 		[key: `${string}`]: string | undefined;
 	}
